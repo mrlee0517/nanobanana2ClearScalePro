@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClearScale Pro - Gemini 图像放大修复</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 980px; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 1rem; margin-bottom: 1rem; }
+    h1 { margin-bottom: .3rem; }
+    .muted { color: #666; margin-top: 0; }
+    .row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+    button { background: #2563eb; color: white; border: none; padding: .7rem 1.2rem; border-radius: 8px; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    img { max-width: 100%; border-radius: 10px; border: 1px solid #eee; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .status { min-height: 1.5rem; color: #0f766e; }
+    .error { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <h1>ClearScale Pro</h1>
+  <p class="muted">调用 Gemini API 实现专业 4K/8K/12K 图像放大与修复，在尽量不改变原图内容的前提下提升清晰度。</p>
+
+  <div class="card">
+    <form id="upscaleForm">
+      <div class="row">
+        <input type="file" id="image" name="image" accept="image/*" required />
+
+        <label>模型
+          <select id="model" name="model">
+            {% for key, label in models.items() %}
+            <option value="{{ key }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+
+        <label>目标分辨率
+          <select id="target" name="target">
+            <option value="4k">4K (3840×2160)</option>
+            <option value="8k">8K (7680×4320)</option>
+            <option value="12k">12K (11520×6480)</option>
+          </select>
+        </label>
+
+        <button id="submitBtn" type="submit">开始放大与修复</button>
+      </div>
+    </form>
+    <p id="status" class="status"></p>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h3>原图预览</h3>
+      <img id="preview" alt="原图预览" />
+    </div>
+    <div class="card">
+      <h3>结果图</h3>
+      <img id="result" alt="放大结果" />
+      <p><a id="download" download="upscaled.png" style="display:none">下载结果图</a></p>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('upscaleForm');
+    const imageInput = document.getElementById('image');
+    const preview = document.getElementById('preview');
+    const result = document.getElementById('result');
+    const statusEl = document.getElementById('status');
+    const submitBtn = document.getElementById('submitBtn');
+    const download = document.getElementById('download');
+
+    imageInput.addEventListener('change', () => {
+      const file = imageInput.files?.[0];
+      if (file) {
+        preview.src = URL.createObjectURL(file);
+      }
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = imageInput.files?.[0];
+      if (!file) return;
+
+      statusEl.classList.remove('error');
+      statusEl.textContent = '正在调用 Gemini，请稍候（高分辨率处理通常需要较长时间）...';
+      submitBtn.disabled = true;
+      download.style.display = 'none';
+
+      const data = new FormData(form);
+      try {
+        const res = await fetch('/api/upscale', { method: 'POST', body: data });
+        const payload = await res.json();
+        if (!res.ok) {
+          throw new Error(payload.error || '处理失败');
+        }
+
+        const src = `data:${payload.mime_type};base64,${payload.image_base64}`;
+        result.src = src;
+        download.href = src;
+        download.style.display = 'inline';
+        statusEl.textContent = `完成：已生成 ${payload.target.toUpperCase()} 图像。`;
+      } catch (err) {
+        statusEl.classList.add('error');
+        statusEl.textContent = `失败：${err.message}`;
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
