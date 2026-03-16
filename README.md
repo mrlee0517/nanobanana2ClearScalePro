@@ -1,0 +1,2 @@
+# nanobanana2ClearScalePro
+nanobanana2ClearScalePro
